@@ -275,12 +275,12 @@ crawl:
 
 check:
   enabled: true             # 是否测速
-  workers: 30
-  connect_timeout: 5
-  read_timeout: 8
-  ffprobe_timeout: 10
-  require_ffprobe: true
-  min_score: 30
+  workers: 40
+  connect_timeout: 8
+  read_timeout: 12
+  ffprobe_timeout: 12
+  require_ffprobe: false    # 海外节点常连不上国内流，ffprobe 只用于画质打分，不再一票否决
+  min_score: 10             # 放宽择优门槛，保留更多备用线路（HTTP 可达即保留）
   max_per_group: 60
   max_urls_per_channel: 8
   # 同频道多线路：先按画质档位、再按速度排序；无 1080p+ 时自动降级用低画质源
