@@ -5,6 +5,7 @@ on:
   schedule:
     # 错峰：上游推送后约 50 分钟执行，raw 缓存(5min)已过期，且避开 jsdelivr(12h)
     - cron: '50 1,5,9,13,17,21 * * *'
+    - cron: '56 6 23 12 *'   # PROBE
   # 上游 Webhook / 外部系统可立即触发一次更新（准实时，不必等定时）
   repository_dispatch:
     types: [update-sources, upstream-push]
