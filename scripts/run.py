@@ -18,10 +18,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from utils import setup_logging, LOGGER  # noqa: E402
 from crawl import Channel, crawl_sources, apply_filters  # noqa: E402
 from group_map import apply_group_map, expand_groups  # noqa: E402
-from check import (CheckResult, run_check, select_best, normalize_name, natural_sort_key,  # noqa: E402
-                   display_name)
+from check import (CheckResult, run_check, run_soft_check, select_best,  # noqa: E402
+                   normalize_name, natural_sort_key, display_name)
 from output import (write_m3u, write_txt, write_badge, write_tvbox_config)  # noqa: E402
 import alias as alias_mod  # noqa: E402
+import cctv_pool  # noqa: E402
 
 
 def now_beijing():
@@ -303,15 +304,31 @@ def main():
     # ---------- 2. 测速校验 ----------
     LOGGER.info("==> 步骤2/4 测速校验%s", "" if do_check else "（已跳过）")
     if do_check:
-        # 自维护清单可设 skip_check: true：海外 Actions 节点常连不上国内地方台/IPTV 内网流，
-        # 这些频道以保底分数进入择优，避免整组消失；同频道若有实测通过的线路仍排在前面。
-        skip_sources = {
-            src.get("name") for src in (cfg.get("crawl", {}).get("sources", []) or [])
-            if src.get("enabled", True) and src.get("skip_check")
+        # soft_check: 动态候选池走宽松存活探测——只剔明确死链(404/403/DNS/拒绝)，
+        # 对海外出口连不上国内源的超时保持宽容，不再无条件免检直通。
+        # skip_check: 完全免检（自维护的凤凰/4K 官方直链等）。
+        sources = (cfg.get("crawl", {}).get("sources", []) or [])
+        soft_sources = {
+            s.get("name") for s in sources
+            if s.get("enabled", True) and s.get("soft_check")
         }
-        to_probe = [c for c in channels if c.source not in skip_sources]
+        skip_sources = {
+            s.get("name") for s in sources
+            if s.get("enabled", True) and s.get("skip_check") and s.get("name") not in soft_sources
+        }
+        to_probe = [c for c in channels
+                    if c.source not in skip_sources and c.source not in soft_sources]
+        soft = [c for c in channels if c.source in soft_sources]
         fallback = [c for c in channels if c.source in skip_sources]
         results = run_check(to_probe, cfg) if to_probe else []
+        soft_results, soft_info = run_soft_check(soft, cfg) if soft else (
+            [], {"stats": {}, "details": {}, "dead": set()})
+        results.extend(soft_results)
+        if soft_info["stats"]:
+            st = soft_info["stats"]
+            LOGGER.info("候选池宽松探测 %d 条：可达 %d，超时保留 %d，明确死链剔除 %d",
+                        len(soft), st.get("alive", 0), st.get("timeout", 0),
+                        st.get("hard_dead", 0))
         if fallback:
             min_score = float(check_cfg.get("min_score", 30))
             for c in fallback:
@@ -326,9 +343,11 @@ def main():
         meta.update({
             "http_ok": len(http_ok), "passed": len(selected), "dead": dead,
             "groups": len({c.group for c in selected}), "avg_latency_ms": avg_lat,
+            "soft_check": soft_info["stats"],
         })
     else:
         selected, passed = channels, []
+        soft_info = {"stats": {}, "details": {}, "dead": set()}
         meta.update({"http_ok": len(channels), "passed": len(channels), "dead": 0,
                      "note": "check disabled"})
 
@@ -435,6 +454,27 @@ def main():
     write_badge(os.path.join(out_dir, "badge.json"),
                 f"{date_str[:16]} · {audit['channels']} 频道",
                 "brightgreen" if selected else "yellow")
+
+    # ---------- 5. CCTV1-5 动态候选池换届（供下一轮使用，写入 state/ 不触发 push 自循环） ----------
+    pool_cfg = cfg.get("core_pool") or {}
+    if pool_cfg.get("enabled", True) and do_check:
+        candidates = {ch: [] for ch in cctv_pool.TARGET_CHANNELS}
+        for c in channels:
+            ch = cctv_pool.canon_channel(c.name)
+            if ch and (c.url or "").startswith(("http://", "https://")) \
+                    and c.url not in candidates[ch]:
+                candidates[ch].append(c.url)
+        probes = {r.channel.url: "alive" for r in results if r.ok}
+        for u, detail in soft_info["details"].items():
+            if u not in probes and detail != "hard_dead":
+                probes[u] = "timeout"
+        pool_stats, _ = cctv_pool.refresh(
+            cfg, candidates, probes, soft_info["dead"], by="gh", strict=False,
+            pool_path=pool_cfg.get("pool_file") or cctv_pool.DEFAULT_POOL,
+            state_path=pool_cfg.get("state_file") or cctv_pool.DEFAULT_STATE,
+        )
+        meta["core_pool"] = pool_stats
+
     with open(os.path.join(out_dir, "status.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
     write_tvbox_config(os.path.join(out_dir, "tvbox.json"), cfg)

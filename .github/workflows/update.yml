@@ -104,12 +104,13 @@ jobs:
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           MAIN="output/live.m3u output/live.txt output/tvbox.json"
           META="output/status.json output/badge.json"
+          POOL="state/cctv_pool.txt state/cctv_state.json"
           BRANCH="${GITHUB_REF_NAME:-main}"
 
-          # 只有直播源内容变了才提交，避免仅时间戳变化也产生 commit
-          git add $MAIN
+          # 直播源或候选池有变化才提交，避免仅时间戳变化也产生 commit
+          git add $MAIN $POOL
           if git diff --cached --quiet; then
-            echo "::notice::直播源无变化，跳过提交"
+            echo "::notice::直播源与候选池均无变化，跳过提交"
             exit 0
           fi
           git add $META
@@ -118,7 +119,7 @@ jobs:
 
           # 测速要十几分钟，期间可能有人推送或别的任务先提交；先 rebase 再推，最多重试 5 次
           BACKUP=$(mktemp -d)
-          cp $MAIN $META "$BACKUP/"
+          cp --parents $MAIN $META $POOL "$BACKUP/"
           for i in 1 2 3 4 5; do
             if git push origin "HEAD:$BRANCH"; then
               echo "推送完成"
@@ -130,8 +131,8 @@ jobs:
               # 两边都动了 output 时 rebase 会冲突，直播源是整份覆盖生成的，以本次结果为准
               git rebase --abort 2>/dev/null || true
               git reset --hard "origin/$BRANCH"
-              cp "$BACKUP"/* output/
-              git add $MAIN
+              cp -r "$BACKUP"/. .
+              git add $MAIN $POOL
               if git diff --cached --quiet; then
                 echo "远端已包含相同输出，无需再提交"
                 exit 0

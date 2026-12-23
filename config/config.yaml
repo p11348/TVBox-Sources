@@ -55,10 +55,11 @@ crawl:
       path: "config/regions/hebei.txt"
       source_group: "河北"
       enabled: true
-    # CCTV1-5 核心频道国内实测保底清单：免海外节点测速，补齐备用线路
-    - name: "CCTV核心频道(国内实测保底)"
-      path: "config/regions/core_cctv_backup.txt"
-      skip_check: true
+    # CCTV1-5 核心频道动态候选池：每轮宽松探测（只剔明确死链、宽容海外超时）+ 上游补位，
+    # 配合本地工作日开机国内实测刷新 state/cctv_state.json，不再固化免检
+    - name: "CCTV核心频道(动态候选池)"
+      path: "state/cctv_pool.txt"
+      soft_check: true
       enabled: true
     # 凤凰三台 + 省台4K 官方直链（自维护，每轮照样测速）
     # bypass_global_filters: 只放行本清单，不让别的源里带 4K/凤凰 字样的频道混进来
@@ -288,9 +289,19 @@ check:
   min_score: 10             # 放宽择优门槛，保留更多备用线路（HTTP 可达即保留）
   max_per_group: 60
   max_urls_per_channel: 8
+  soft_connect_timeout: 6   # 候选池宽松探测：只剔明确死链，超时保留
+  soft_read_timeout: 8
   # 同频道多线路：先按画质档位、再按速度排序；无 1080p+ 时自动降级用低画质源
   quality_first: true       # true=画质优先  false=纯速度优先
   preferred_min_tier: 4     # 期望最低档位 4=1080p；仅用于降级提示，不过滤源
+
+# CCTV1-5 动态候选池：GitHub 每轮做硬失败剔除 + 上游补位；
+# 本地工作日开机用国内网络实测刷新并回写，保证固化线路不会腐化
+core_pool:
+  enabled: true
+  pool_file: "state/cctv_pool.txt"
+  state_file: "state/cctv_state.json"
+  target_per_channel: 8
 
 output:
   dir: "output"

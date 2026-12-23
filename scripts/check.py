@@ -50,6 +50,85 @@ class CheckResult:
 
 _NON_STREAM_CT = ("text/html", "application/json", "text/xml", "application/xml")
 
+# 宽松探测：这些状态码属于明确失效，可直接剔除；5xx/429 视为临时故障保留观察
+_HARD_DEAD_STATUS = {400, 401, 402, 403, 404, 405, 410, 451}
+_HARD_DEAD_HINTS = (
+    "name or service not known", "getaddrinfo failed", "nodename nor servname",
+    "connection refused", "no route to host", "network is unreachable",
+    "certificate has expired", "certificate verify failed",
+)
+
+
+def soft_probe(url, connect_timeout=6, read_timeout=8, user_agent=None):
+    """宽松存活探测：只剔除明确死链，对海外出口连国内源的超时保持宽容。
+
+    返回 (status, latency_ms, detail)，status 取值：
+      alive      HTTP 可达且拿到首包
+      timeout    连接/读取超时、临时 5xx、非流响应等，海外节点常见误杀，保留观察
+      hard_dead  404/410/403、DNS 解析失败、连接拒绝等明确失效，立即剔除
+    """
+    if requests is None or not url:
+        return "timeout", 0, "no-requests"
+    start = time.time()
+    try:
+        r = _get_session(user_agent).get(
+            url, timeout=(connect_timeout, read_timeout),
+            stream=True, allow_redirects=True,
+        )
+        try:
+            code = r.status_code
+            ms = int((time.time() - start) * 1000)
+            if code in _HARD_DEAD_STATUS:
+                return "hard_dead", ms, "HTTP %d" % code
+            if code >= 500 or code == 429:
+                return "timeout", ms, "HTTP %d" % code
+            ct = (r.headers.get("Content-Type") or "").lower().split(";")[0].strip()
+            if ct in _NON_STREAM_CT:
+                return "timeout", ms, "Content-Type %s" % ct
+            for _ in r.iter_content(chunk_size=1024):
+                return "alive", ms, "HTTP %d" % code
+            return "timeout", ms, "empty body"
+        finally:
+            r.close()
+    except requests.exceptions.Timeout:
+        return "timeout", int((time.time() - start) * 1000), "timeout"
+    except requests.exceptions.ConnectionError as e:
+        msg = str(e).lower()
+        dead = any(h in msg for h in _HARD_DEAD_HINTS)
+        return ("hard_dead" if dead else "timeout"), \
+            int((time.time() - start) * 1000), ("conn-refused/dns" if dead else "conn-error")
+    except Exception as e:  # noqa: BLE001
+        return "timeout", int((time.time() - start) * 1000), type(e).__name__
+
+
+def run_soft_check(channels, cfg):
+    """并发对保底源做宽松探测，返回 (CheckResult 列表, 统计字典)。"""
+    check_cfg = cfg.get("check", {})
+    req_cfg = (cfg.get("crawl", {}).get("request") or {})
+    ua = req_cfg.get("user_agent") or DEFAULT_UA
+    ctimeout = float(check_cfg.get("soft_connect_timeout", 6))
+    rtimeout = float(check_cfg.get("soft_read_timeout", 8))
+    base = float(check_cfg.get("min_score", 10))
+    stats = {"alive": 0, "timeout": 0, "hard_dead": 0}
+    results, details, dead = [], {}, set()
+
+    def _one(c):
+        status, ms, detail = soft_probe(c.url, ctimeout, rtimeout, ua)
+        return c, status, ms, detail
+
+    with ThreadPoolExecutor(max_workers=max(1, int(check_cfg.get("workers", 40)))) as ex:
+        for c, status, ms, detail in ex.map(_one, channels):
+            stats[status] += 1
+            details[c.url] = detail
+            if status == "hard_dead":
+                dead.add(c.url)
+                continue
+            # alive 略高于保底分，timeout 最低：保证实测通过的线路仍排在最前
+            score = base + (2 if status == "alive" else 0)
+            results.append(CheckResult(c, ok=True, latency_ms=ms if status == "alive" else 0,
+                                       media_ok=False, score=score))
+    return results, {"stats": stats, "details": details, "dead": dead}
+
 
 def http_probe(url, connect_timeout, read_timeout, user_agent):
     """HTTP 首包测速，返回 (ok, latency_ms)。校验状态码 / Content-Type / 首包"""
