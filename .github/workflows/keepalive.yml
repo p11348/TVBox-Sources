@@ -1,0 +1,46 @@
+# 自持定时守护：不依赖 GitHub cron 调度，也不依赖本地电脑
+# 更新工作流每次完成后触发本工作流，等待 4 小时再触发下一轮更新，形成闭环
+name: 直播源定时守护
+
+on:
+  workflow_run:
+    workflows: ["直播源自动更新"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      delay_minutes:
+        description: '等待多少分钟后触发下一次更新（默认 240）'
+        required: false
+        default: '240'
+
+concurrency:
+  group: tvbox-sources-keepalive
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  wait-and-trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: 等待下一轮更新时刻
+        env:
+          DELAY: ${{ inputs.delay_minutes || '240' }}
+        run: |
+          echo "等待 ${DELAY} 分钟后触发直播源自动更新"
+          sleep $((DELAY * 60))
+      - name: 触发直播源自动更新
+        env:
+          GH_TOKEN: ${{ secrets.GH_TRIGGER_TOKEN }}
+        run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            -d '{"ref":"main"}' \
+            https://api.github.com/repos/p11348/TVBox-Sources/actions/workflows/update.yml/dispatches
+          echo "已触发下一轮更新"
