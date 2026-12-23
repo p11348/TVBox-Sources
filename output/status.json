@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-23 18:26:37",
+  "update_time": "2026-12-23 18:29:43",
   "sources": [
     "IPTV4 主源(带台标EPG)",
     "IPTV4 TXT(备份)",
@@ -56,15 +56,15 @@
       "xml": true
     }
   ],
-  "http_ok": 249,
-  "passed": 232,
-  "dead": 528,
+  "http_ok": 258,
+  "passed": 240,
+  "dead": 519,
   "groups": 3,
-  "avg_latency_ms": 819,
+  "avg_latency_ms": 769,
   "keyword_blocked": 0,
   "dup_urls": 0,
   "channels": 61,
-  "redundant_channels": 171,
+  "redundant_channels": 179,
   "cross_group_copies": 0,
   "multi_group": false
 }
