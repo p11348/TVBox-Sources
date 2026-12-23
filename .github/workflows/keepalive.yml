@@ -12,6 +12,9 @@ on:
         description: '等待多少分钟后触发下一次更新（默认 240）'
         required: false
         default: '240'
+      force:/n        description: '忽略 3.5 小时间隔检查（仅测试用）'
+        required: false
+        default: 'false'
 
 concurrency:
   group: tvbox-sources-keepalive
@@ -50,6 +53,7 @@ jobs:
       - name: 触发直播源自动更新
         env:
           GH_TOKEN: ${{ secrets.GH_TRIGGER_TOKEN }}
+          FORCE: ${{ inputs.force || 'false' }}
         run: |
           python3 - <<'PY'
           import os, json, urllib.request, datetime, sys
@@ -61,7 +65,7 @@ jobs:
               last=datetime.datetime.strptime(ok[0]['created_at'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
               gap=(datetime.datetime.now(datetime.timezone.utc)-last).total_seconds()/3600
               print('最近一次成功更新 %.2f 小时前' % gap)
-              if gap < 3.5:
+              if gap < 3.5 and os.environ.get('FORCE') != 'true':
                   print('SKIP: 3.5 小时内已有成功更新，避免重复触发'); sys.exit(0)
           body=json.dumps({'ref':'main'}).encode()
           r=urllib.request.Request('https://api.github.com/repos/p11348/TVBox-Sources/actions/workflows/update.yml/dispatches',data=body,headers=h,method='POST')
