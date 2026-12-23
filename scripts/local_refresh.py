@@ -148,13 +148,19 @@ def main():
             git("push", "origin", "HEAD:main")
             LOGGER.info("候选池推送完成")
             break
-        except RuntimeError:
-            LOGGER.warning("推送冲突，rebase 后重试（%d/5）", i)
-            git("fetch", "origin", "main")
-            git("-c", "user.name=workbuddy", "-c", "user.email=workbuddy@local",
-                "rebase", "origin/main")
+        except RuntimeError as e:
+            msg = str(e).lower()
+            if "rejected" in msg or "non-fast-forward" in msg:
+                LOGGER.warning("远端有新提交，rebase 后重试（%d/5）", i)
+                git("fetch", "origin", "main")
+                git("-c", "user.name=workbuddy", "-c", "user.email=workbuddy@local",
+                    "rebase", "origin/main")
+            else:
+                # GitHub 节点偶发 502/超时：稍候重试，不丢弃本地实测结果
+                LOGGER.warning("网络异常，稍候重试推送（%d/5）: %s", i, str(e)[:160])
+                time.sleep(8)
     else:
-        raise RuntimeError("候选池推送失败，重试已耗尽")
+        raise RuntimeError("候选池推送失败，重试已耗尽（本地实测结果已提交，下次开机可重试）")
     try:
         code = dispatch_update(token)
         LOGGER.info("已触发 GitHub 直播源自动更新（HTTP %s）", code)
