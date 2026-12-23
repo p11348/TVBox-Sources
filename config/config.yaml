@@ -55,6 +55,11 @@ crawl:
       path: "config/regions/hebei.txt"
       source_group: "河北"
       enabled: true
+    # CCTV1-5 核心频道国内实测保底清单：免海外节点测速，补齐备用线路
+    - name: "CCTV核心频道(国内实测保底)"
+      path: "config/regions/core_cctv_backup.txt"
+      skip_check: true
+      enabled: true
     # 凤凰三台 + 省台4K 官方直链（自维护，每轮照样测速）
     # bypass_global_filters: 只放行本清单，不让别的源里带 4K/凤凰 字样的频道混进来
     - name: "凤凰三台+省台4K(自维护)"
