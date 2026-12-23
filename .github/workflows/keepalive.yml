@@ -12,7 +12,8 @@ on:
         description: '等待多少分钟后触发下一次更新（默认 240）'
         required: false
         default: '240'
-      force:/n        description: '忽略 3.5 小时间隔检查（仅测试用）'
+      force:
+        description: '忽略 3.5 小时间隔检查（仅测试用）'
         required: false
         default: 'false'
 
