@@ -1,10 +1,10 @@
 {
-  "update_time": "2026-12-23 23:35:54",
+  "update_time": "2026-12-24 00:07:45",
   "sources": [
     "IPTV4 主源(带台标EPG)",
     "IPTV4 TXT(备份)",
     "河北本地清单(自维护)",
-    "CCTV核心频道(国内实测保底)",
+    "CCTV核心频道(动态候选池)",
     "凤凰三台+省台4K(自维护)",
     "iptv-org 中国频道",
     "fanmingming 央视/卫视高清(IPv4)",
@@ -30,7 +30,8 @@
     "sha": "1803e06ff865",
     "commit_time": "2026-12-23T10:06:54Z",
     "message": "更新IPTV4/IPTV6最新可用直播源by198(iptvfind) 2026-12-23 18:06:54",
-    "lag_minutes": 329
+    "lag_minutes": 361,
+    "stale": true
   },
   "alias": {
     "enabled": true,
@@ -60,15 +61,26 @@
       "xml": true
     }
   ],
-  "http_ok": 308,
-  "passed": 282,
-  "dead": 488,
+  "http_ok": 320,
+  "passed": 293,
+  "dead": 474,
   "groups": 3,
-  "avg_latency_ms": 828,
+  "avg_latency_ms": 1051,
+  "soft_check": {
+    "alive": 25,
+    "timeout": 5,
+    "hard_dead": 0
+  },
   "keyword_blocked": 0,
   "dup_urls": 0,
-  "channels": 62,
-  "redundant_channels": 220,
+  "channels": 63,
+  "redundant_channels": 230,
   "cross_group_copies": 0,
-  "multi_group": false
+  "multi_group": false,
+  "core_pool": {
+    "hard_dead": 0,
+    "timeout_dropped": 0,
+    "added": 10,
+    "kept": 40
+  }
 }
