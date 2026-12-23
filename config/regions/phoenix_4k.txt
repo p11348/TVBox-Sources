@@ -1,0 +1,15 @@
+# 4K凤凰 自维护清单（官方直链 + 备用线路，每轮照样测速择优）
+# 每行：频道名,地址   分组由 group_map 归入「4K凤凰」
+#genre#凤凰
+凤凰资讯台,http://playtv-live.ifeng.com/live/06OLEEWQKN4.m3u8
+凤凰资讯台,http://221.7.175.154:8445/tsfile/live/1021_1.m3u8?key=txiptv&playlive=1&authid=0
+凤凰资讯台,http://125.210.152.18:9090/live/FHZX_1200.m3u8
+凤凰中文台,http://playtv-live.ifeng.com/live/06OLEGEGM4G.m3u8
+凤凰中文台,http://120.198.84.146:9901/tsfile/live/1053_1.m3u8
+凤凰香港台,http://223.82.250.72/live/fhhongkong/1.m3u8
+#genre#4K超高清
+东方卫视4K,https://bp-resource-dfl.bestv.cn/148/3/video.m3u8
+Guizhou TV,https://gc6b9g2jvpee.gzstv.com/live/20261203zbtest_4K.m3u8
+浙江卫视4K,http://ali-xwl.cztv.com/live/channel4k2160p.m3u8
+河北广电4K,https://event.pull.hebtv.com:443/live/live101.m3u8
+苏州4K,http://tylive.kan0512.com/norecord/csztv4k_4k.m3u8

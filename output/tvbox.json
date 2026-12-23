@@ -1,0 +1,16 @@
+{
+  "lives": [
+    {
+      "name": "自动更新直播源 (TXT)",
+      "url": "https://cdn.jsdelivr.net/gh/p11348/TVBox-Sources@main/output/live.txt",
+      "epg": "https://raw.githubusercontent.com/fanmingming/live/main/e.xml"
+    },
+    {
+      "name": "自动更新直播源 (M3U)",
+      "url": "https://cdn.jsdelivr.net/gh/p11348/TVBox-Sources@main/output/live.m3u",
+      "epg": "https://raw.githubusercontent.com/fanmingming/live/main/e.xml"
+    }
+  ],
+  "sites": [],
+  "spider": ""
+}

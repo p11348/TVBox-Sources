@@ -1,0 +1,17 @@
+# 本地运行产物
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 调试缓存
+cache/
+
+# 诊断报告
+diag-report.json
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 注意：output/ 需要提交到仓库（TVBox/影视仓 通过 raw 链接读取），不要 ignore

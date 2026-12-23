@@ -1,0 +1,350 @@
+# 直播源自动更新配置
+
+# ------------------------------------------------------------
+# 上游数据源：每 4 小时更新（UTC 0/4/8/12/16/20 的 :10 左右）
+# raw 链接带时间戳绕过缓存；Actions 错峰在 :50 跑
+# ------------------------------------------------------------
+upstream:
+  name: "上游主源"
+  repo: "primary-upstream"   # 仅用于 status.json 展示；实际查询走下方 api
+  branch: "master"
+  file: "tv/iptv4.m3u"
+  api: "https://api.github.com/repos/vbskycn/iptv/commits?path=tv/iptv4.m3u&per_page=1"
+  check: true           # 运行时查询上游最新 commit，写入 status.json.upstream
+  cache_bust: true      # 下载时给 raw 链接加 ?t=<epoch>，强制拿到最新内容
+  stale_warn_minutes: 360  # 上游超过 6h 未更新则告警（写入 status.json，不影响产出）
+  # 官方直链（备用参考，实际抓取用 crawl.sources 中配置的地址）
+  official:
+    txt: "https://live.zbds.top/tv/iptv4.txt"
+    m3u: "https://live.zbds.top/tv/iptv4.m3u"
+
+crawl:
+  # 数据源（m3u / m3u8 / txt / json）
+  # 规则：优先 GitHub raw，失败自动降级 jsdelivr；显式 mirror 作为最后兜底
+  # enabled: false 表示已失效或按需停用的源
+  request:
+    timeout: 12
+    retries: 1
+    max_size: 20
+    user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    # 明确排除占位符/本地示例地址
+    exclude_url_patterns:
+      - "127\\.0\\.0\\.1"
+      - "192\\.168\\."
+      - "你的服务器IP"
+      - "example\\.com"
+
+  workers: 6   # 并发爬取源数量（与 check.workers 独立）
+
+  sources:
+    # 上游主源，带台标和 EPG；放首位，去重时优先保留
+    - name: "IPTV4 主源(带台标EPG)"
+      url: "https://raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv4.m3u"
+      mirror: "https://live.zbds.top/tv/iptv4.m3u"  # 官方 CDN：max-age=0 无缓存，raw 失败时兜底
+      no_mirror: true      # 不用 jsdelivr 镜像（缓存 12h）
+      cache_bust: true     # 加时间戳绕过 CDN 缓存
+      enabled: true
+    - name: "IPTV4 TXT(备份)"
+      url: "https://raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv4.txt"
+      mirror: "https://live.zbds.top/tv/iptv4.txt"  # 同上，官方 CDN 兜底
+      no_mirror: true
+      cache_bust: true
+      enabled: true
+    # 本地清单：冀云/长城网的河北市县台公开源里抓不到，自己维护一份（每轮照样测速）
+    - name: "河北本地清单(自维护)"
+      path: "config/regions/hebei.txt"
+      source_group: "河北"
+      enabled: true
+    # 凤凰三台 + 省台4K 官方直链（自维护，每轮照样测速）
+    # bypass_global_filters: 只放行本清单，不让别的源里带 4K/凤凰 字样的频道混进来
+    - name: "凤凰三台+省台4K(自维护)"
+      path: "config/regions/phoenix_4k.txt"
+      source_group: "4K凤凰"
+      bypass_global_filters: true
+      skip_check: true   # 海外节点常连不上国内地方台/IPTV源，以保底分保留
+      enabled: true
+    # IPv6 源当前仅 3 行占位内容（上游已说明大多关闭），默认停用，需要时自行开启
+    - name: "[IPv6暂空] IPTV6"
+      url: "https://raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv6.m3u"
+      no_mirror: true
+      cache_bust: true
+      enabled: false
+
+    # ---------- 来自 Lightconer/TVBox-Sources（已验证） ----------
+    - name: "iptv-org 中国频道"
+      url: "https://iptv-org.github.io/iptv/countries/cn.m3u"
+      enabled: true
+    - name: "fanmingming 央视/卫视高清(IPv4)"
+      url: "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/index.m3u"
+      enabled: true
+    - name: "fanmingming 综合源(央视/卫视/地方/付费)"
+      url: "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/itv.m3u"
+      enabled: true
+    - name: "fanmingming IPv6专用"
+      url: "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/ipv6.m3u"
+      enabled: true   # 无 IPv6 宽带可改为 false
+    - name: "best-fan 每日检测"
+      url: "https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_all.m3u8"
+      enabled: true
+
+    # ---------- 其他公开源（已验证可用） ----------
+    - name: "myernestlu 国内直播源"
+      url: "https://myernestlu.github.io/zby.txt"
+      enabled: true
+    # 以下三个源最后更新停在 2023 年，每轮白爬，已停用（保留地址方便以后复查）
+    - name: "[停更] zbefine 直播源"
+      url: "https://raw.githubusercontent.com/zbefine/iptv/main/iptv.m3u"
+      enabled: false
+    - name: "[停更] 茶客源"
+      url: "https://raw.githubusercontent.com/vamoschuck/TV/main/M3U"
+      enabled: false
+    - name: "[停更] BigBigGrandG 集合源"
+      url: "https://raw.githubusercontent.com/BigBigGrandG/IPTV-URL/release/Gather.m3u"
+      enabled: false
+    - name: "YueChan 直播源"
+      url: "https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u"
+      mirror: "https://testingcf.jsdelivr.net/gh/YueChan/Live@main/IPTV.m3u"
+      enabled: true
+    - name: "wwb521 直播源"
+      url: "https://raw.githubusercontent.com/wwb521/live/main/tv.m3u"
+      enabled: true
+    - name: "Kimentanm 集合源(部分IPv6)"
+      url: "https://raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u"
+      enabled: true
+    - name: "YanG 集合源(部分IPv6)"
+      url: "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u"
+      enabled: true
+    - name: "iptv-org 中国台湾频道"
+      url: "https://iptv-org.github.io/iptv/countries/tw.m3u"
+      enabled: true
+    - name: "gitee xxy002 直播源"
+      url: "https://gitee.com/xxy002/zhiboyuan/raw/master/dsy"
+      enabled: true
+
+    # iptv-org 全球总索引：约 1.1 万条，全收会把测速拖成几十分钟，
+    # 所以只挑 tvg-id 国家码为 CN/HK/TW/MO 的（约 220 条），用来补港澳的小台。
+    # 放在列表最后当补漏源：URL 去重时其它源的中文台名优先，不会被英文名顶掉。
+    - name: "iptv-org 全球索引(港澳台+大陆)"
+      url: "https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/index.m3u"
+      timeout: 30          # 2.6MB，给足下载时间
+      # jsdelivr 兜底；raw 的 gh-pages 是站点实际构建产物，最新
+      filters:
+        include_id: ["\\.(cn|hk|tw|mo)@"]
+      # 按国家码写中文地区名，分组才能认出 Jade/ViuTV/TDM 这类英文台名
+      country_group:
+        cn: "中国大陆"
+        hk: "香港"
+        tw: "台湾"
+        mo: "澳门"
+      enabled: true
+
+    # ---------- 已失效的源，默认停用 ----------
+    - name: "[已失效] Ftindy 百视通"
+      url: "https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/bestv.m3u"
+      enabled: false
+    - name: "[已失效] Ftindy 重庆广电"
+      url: "https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/cqyx.m3u"
+      enabled: false
+    - name: "[已失效] Ftindy 阳泉广电"
+      url: "https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/yqgd.m3u"
+      enabled: false
+    - name: "[已失效] Ftindy 河北广电"
+      url: "https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/hbgd.m3u"
+      enabled: false
+    - name: "[已失效] Ftindy 国内4K/8K"
+      url: "https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/IPTV.m3u"
+      enabled: false
+    - name: "[已失效] xxy.free.hr"
+      url: "https://xxy.free.hr/YIPTV.m3u"
+      enabled: false
+    - name: "[已失效] iptv.228088.xyz"
+      url: "https://iptv.228088.xyz/cn.m3u"
+      enabled: false
+    - name: "[已失效] whpsky 国内频道"
+      url: "https://raw.githubusercontent.com/whpsky/iptv/main/chinatv.m3u"
+      enabled: false
+    - name: "[已失效] fanmingming v6"
+      url: "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/v6.m3u"
+      enabled: false
+    - name: "[已失效] zhanghongguang IPv6"
+      url: "https://raw.githubusercontent.com/zhanghongguang/zhanghongguang.github.io/main/IPV6_IPTV.m3u"
+      enabled: false
+
+    # ---------- 海外/测试源，默认停用（需要可自行启用） ----------
+    - name: "[海外] epg.pw 中国频道测试"
+      url: "https://epg.pw/test_channels.m3u"
+      enabled: false
+    - name: "[海外] epg.pw 中国香港测试"
+      url: "https://epg.pw/test_channels_hong_kong.m3u"
+      enabled: false
+    - name: "[海外] epg.pw 中国澳门测试"
+      url: "https://epg.pw/test_channels_macau.m3u"
+      enabled: false
+    - name: "[海外] epg.pw 中国台湾测试"
+      url: "https://epg.pw/test_channels_taiwan.m3u"
+      enabled: false
+    - name: "[海外] waiguotai"
+      url: "https://kan.waiguotai.top/other.m3u"
+      enabled: false
+
+  filters:
+    include_groups: []
+    exclude_groups: []
+    include_keywords:
+      - "CCTV"
+      - "央视"
+      - "中央"
+      - "卫视"
+    exclude_keywords:
+      - "4K"
+      - "8K"
+      - "超高清"
+      - "凤凰"
+      - "CGTN"
+      - "风云"
+      - "剧场"
+      - "怀旧"
+      - "测试"
+      - "test"
+      - "广告"
+      - "演示"
+      - "预告"
+      - "失效"
+      - "暂停"
+      - "停播"
+      - "geo-blocked"
+      - "not 24/7"
+      - "offline"
+      - "blocked"
+      - "unavailable"
+      # 源里夹带的赞助/署名/推广条目，不是电视频道
+      - "支持作者"
+      - "赞助"
+      - "打赏"
+      - "捐赠"
+      - "请作者"
+      - "关注公众号"
+      - "扫码支持"
+      - "点个star"
+      - "点个 star"
+      - "作者主页"
+      - "推广"
+      - "sponsor"
+      - "donate"
+      - "support us"
+      - "patreon"
+    exclude_channels:
+      - "cctv-women's fashion"
+      - "cctv-the first theater"
+      - "cctv-world geography"
+      - "cctv-storm theater"
+      - "cctv-storm football"
+      - "cctv-storm music"
+      - "cctv-culture of quality"
+      - "cctv-weapon"
+      - "cctv-health"
+      - "cctv-golf"
+      - "cctv-nostalgia theater"
+      - "cctv-billiards"
+      # 只要单独的 CCTV-4，去掉三个海外分台
+      - "cctv-4 america"
+      - "cctv-4 asia"
+      - "cctv-4 europe"
+      # 用户指定排除
+      - "文化精品"
+      - "朝鲜中央台"
+      # cctv-8k 已放开：按模板要求在「4K超高清」分组中保留
+      - "cgtn西语"
+      - "cgtn法语"
+      - "cgtn俄语"
+      # iptv-org 索引里的同义英文台名，与上面三个重复
+      - "cgtn spanish"
+      - "cgtn french"
+      - "cgtn russian"
+      - "cgtn arabic"
+      # 纯广播（音频流）不进电视列表
+      - "河北广播"
+      - "河北交通广播"
+      - "河北文艺广播"
+      - "河北生活广播"
+      - "河北经济广播"
+      - "江苏城市"
+      - "anshun"
+    country: ""
+    allowed_schemes: ["http", "https"]
+
+check:
+  enabled: true             # 是否测速
+  workers: 30
+  connect_timeout: 5
+  read_timeout: 8
+  ffprobe_timeout: 10
+  require_ffprobe: true
+  min_score: 30
+  max_per_group: 60
+  max_urls_per_channel: 8
+  # 同频道多线路：先按画质档位、再按速度排序；无 1080p+ 时自动降级用低画质源
+  quality_first: true       # true=画质优先  false=纯速度优先
+  preferred_min_tier: 4     # 期望最低档位 4=1080p；仅用于降级提示，不过滤源
+
+output:
+  dir: "output"
+  formats: ["m3u", "txt"]
+  header:
+    name: "自动更新直播源"
+    # 保持本仓库地址，生成的 tvbox.json 订阅地址不变
+    url: "https://github.com/p11348/TVBox-Sources"
+    desc: "由 GitHub Actions 自动爬取+测速生成"
+  # EPG 节目单：填了才会写进 tvbox.json 和 m3u 头部
+  # 用的是 fanmingming 仓库里的 e.xml（123 个频道 / 3.6 万条节目，只覆盖常见台）
+  epg: "https://raw.githubusercontent.com/fanmingming/live/main/e.xml"
+  # 每轮探一遍这些地址（只读前 4KB），结果写进 status.json.epg，方便判断换哪个
+  epg_candidates:
+    - "https://raw.githubusercontent.com/fanmingming/live/main/e.xml"
+    - "https://live.fanmingming.com/e.xml"
+    - "https://epg.112114.xyz/pp.xml"
+  # EPG 里的频道 id 是 CCTV1 这种没横线的写法，导出时把 tvg-id 对齐过去
+  epg_id_fill: true
+
+  # 频道别名表：CCTV1 / CCTV-1 / 央视一套 归一成同一个频道
+  alias_file: "config/alias.yaml"
+
+  # 频道列表顶部的「更新时间」分组：播放器里打开直播就能看到这次更新到几点
+  # url 只是个占位（点开不播），用来让某些播放器愿意显示这一条
+  notice:
+    enabled: false
+    group: "更新时间"
+    text: "{time} 更新 · {channels} 个频道"
+    url: "http://127.0.0.1/"
+
+  # 指定分组内部的排序（按名称前缀匹配；没写到的分组仍按频道名自然排序）
+  # 河北分三档：省级台 → 各地市台 → 县级台。
+  # 前缀按顺序先命中先用；没写进列表的（各县台）自动落在最后一档，按名称排。
+  group_sort:
+    "河北频道": ["河北卫视", "河北4K", "河北",
+                 "石家庄", "唐山", "秦皇岛", "邯郸", "邢台", "保定", "张家口",
+                 "承德", "沧州", "廊坊", "衡水", "定州", "辛集", "雄安"]
+
+  # 分组在播放器里的展示顺序（没写到的分组按 rules 顺序排在后面）
+  # 港澳国际你这次没列到，先保留、放在 4K 之后，要删就说一声
+  group_order: ["央视频道", "卫视频道", "4K凤凰"]
+
+  # ============================================================
+  # 分组：支持同一频道跨组出现
+  #   · rules        = 主分组，按顺序先命中先生效，每个频道唯一主组
+  #   · theme_groups = 专题组，命中即追加到 groups，实现跨组复用
+  #     例：CCTV-5 主组=央视频道，同时进「体育专区」；
+  #         CCTV-6 主组=央视频道，同时进「电影剧场」；
+  #         河北卫视主组=河北频道，同时进「卫视频道」。
+  #   · 展示顺序 = output.group_order（不写则按 rules + theme_groups 顺序）
+  # ============================================================
+  group_map:
+    enabled: true
+    multi_group: false
+    max_per_group: 0
+    rules:
+      - { group: "4K凤凰", pattern: "凤凰|4K|Guizhou TV" }
+      - { group: "央视频道", pattern: "CCTV|央视|中央" }
+      - { group: "卫视频道", pattern: "卫视" }
+      - { group: "其他频道", pattern: ".*" }
+    theme_groups: []
