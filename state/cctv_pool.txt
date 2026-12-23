@@ -1,5 +1,5 @@
 # CCTV1-5 核心频道动态候选池：每轮自动剔除明确死链并从上游补位
-# 更新时间：2026-12-24 00:57:16 | 最近校验：gh | 国内实测存活：25 条
+# 更新时间：2026-12-24 06:20:57 | 最近校验：gh | 国内实测存活：25 条
 #genre#央视频道
 CCTV-1,http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-1-HQ/G_CCTV-1-HQ.m3u8
 CCTV-1,http://122.136.195.178:8085/hls/1/index.m3u8
@@ -24,7 +24,7 @@ CCTV-3,http://74.91.26.218:82/live/cctv3hd.m3u8
 CCTV-3,http://183.215.134.239:19901/tsfile/live/0003_1.m3u8?key=txiptv&playlive=1&authid=0
 CCTV-3,http://ivi.bupt.edu.cn/hls/cctv3.m3u8#http://223.110.241.130:6610/gitv/live1/G_CCTV-3-HQ/.m3u8
 CCTV-3,http://tvbox6.icu/tv/migu.php?id=cctv3$LR•IPV4『线路135』
-CCTV-3,http://39.152.103.17:8089/tsfile/live/1002_1.m3u8
+CCTV-3,http://112.27.5.218:9901/tsfile/live/faacts/0003_1.m3u8?key=txiptv&playlive=1&authid=0
 CCTV-4,http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-4-HQ/G_CCTV-4-HQ.m3u8
 CCTV-4,https://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-4-HQ/G_CCTV-4-HQ.m3u8
 CCTV-4,http://8.138.7.223/so/tool/live/20261201111447_00002.m3u8
