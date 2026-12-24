@@ -15,3 +15,4 @@ diag-report.json
 Thumbs.db
 
 # 注意：output/ 需要提交到仓库（TVBox/影视仓 通过 raw 链接读取），不要 ignore
+.auto_live.txt

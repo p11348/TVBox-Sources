@@ -69,9 +69,15 @@ crawl:
       bypass_global_filters: true
       skip_check: true   # 海外节点常连不上国内地方台/IPTV源，以保底分保留
       enabled: true
-    # 历年春晚固定链接：2026-12-24 国内实测 32 条候选，10 条可用、22 条已 404；仅保留可用者
-    - name: "历年春晚(国内实测固定链接)"
-      path: "config/regions/spring_festival.txt"
+    # 固定直链：黑龙江卫视/重温经典/CCTV2，国内实测可用，免检不过滤
+    - name: "固定频道(免检直链)"
+      path: "config/regions/fixed.txt"
+      bypass_global_filters: true
+      skip_check: true
+      enabled: true
+    # DJ音乐 自维护清单：国内实测可用，免检不过滤
+    - name: "DJ音乐(自维护固定链接)"
+      path: "config/regions/dj_music.txt"
       bypass_global_filters: true   # 频道名不含 CCTV/央视/中央/卫视，需豁免全局关键词过滤
       skip_check: true
       enabled: true

@@ -1,0 +1,6 @@
+# 固定直链：国内实测可用，免检（skip_check），不过滤
+# 2026-12-24 从自动直播.txt 提取，全部实测联通
+#genre#固定频道
+黑龙江卫视,https://idclive.hljtv.com:4430/live/hljws_own.m3u8
+重温经典,http://8.138.7.223/tv/cwjd.php
+CCTV2,http://8.138.7.223/tv/cctv2.php
