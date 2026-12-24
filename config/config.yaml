@@ -72,6 +72,7 @@ crawl:
     # 历年春晚固定链接：2026-12-24 国内实测 32 条候选，10 条可用、22 条已 404；仅保留可用者
     - name: "历年春晚(国内实测固定链接)"
       path: "config/regions/spring_festival.txt"
+      bypass_global_filters: true   # 频道名不含 CCTV/央视/中央/卫视，需豁免全局关键词过滤
       skip_check: true
       enabled: true
     # IPv6 源当前仅 3 行占位内容（上游已说明大多关闭），默认停用，需要时自行开启
