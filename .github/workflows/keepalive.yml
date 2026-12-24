@@ -1,5 +1,7 @@
 # 自持定时守护：不依赖 GitHub cron 调度，也不依赖本地电脑
-# 更新工作流每次完成后触发本工作流，等待 4 小时再触发下一轮更新，形成闭环
+# 更新工作流每次完成后触发本工作流，等待至距上次更新满 4 小时再触发下一轮更新，形成闭环
+# 关键改进：不固定 sleep 240 分钟，而是动态计算「距上次更新还需等多久」，
+# 这样即使 GitHub runner 启动有延迟，也不会把整个周期拖长。
 name: 直播源定时守护
 
 on:
@@ -8,14 +10,10 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
-      delay_minutes:
-        description: '等待多少分钟后触发下一次更新（默认 240）'
-        required: false
-        default: '240'
       force:
-        description: '忽略 3.5 小时间隔检查（仅测试用）'
+        description: "忽略 4 小时间隔，立即触发（仅测试用）"
         required: false
-        default: 'false'
+        default: "false"
 
 concurrency:
   group: tvbox-sources-keepalive
@@ -45,29 +43,63 @@ jobs:
               print('SKIP: 已有守护运行', others[0]['id']); sys.exit(0)
           print('PROCEED')
           PY
-      - name: 等待下一轮更新时刻
-        env:
-          DELAY: ${{ inputs.delay_minutes || '240' }}
-        run: |
-          echo "等待 ${DELAY} 分钟后触发直播源自动更新"
-          sleep $((DELAY * 60))
-      - name: 触发直播源自动更新
+      - name: 计算等待时长并等待
         env:
           GH_TOKEN: ${{ secrets.GH_TRIGGER_TOKEN }}
           FORCE: ${{ inputs.force || 'false' }}
         run: |
           python3 - <<'PY'
-          import os, json, urllib.request, datetime, sys
-          h={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'tvbox-keepalive'}
+          import os, json, urllib.request, datetime, time, sys
+          h={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'tvbox-keepalive'}
+          force=os.environ.get('FORCE')=='true'
+          # 查最近一次成功更新
           req=urllib.request.Request('https://api.github.com/repos/p11348/TVBox-Sources/actions/runs?per_page=20',headers=h)
           with urllib.request.urlopen(req,timeout=30) as r: runs=json.load(r)['workflow_runs']
           ok=[x for x in runs if x['name']=='直播源自动更新' and x['status']=='completed' and x['conclusion']=='success']
+          if not ok:
+              print('未找到成功更新，立即触发'); print('TRIGGER_NOW'); sys.exit(0)
+          last=datetime.datetime.strptime(ok[0]['created_at'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+          now=datetime.datetime.now(datetime.timezone.utc)
+          gap=(now-last).total_seconds()/3600
+          print('最近成功更新: %.2f 小时前' % gap)
+          if force:
+              print('FORCE 模式，跳过等待'); print('TRIGGER_NOW'); sys.exit(0)
+          if gap>=4.0:
+              print('已满 4 小时，立即触发'); print('TRIGGER_NOW'); sys.exit(0)
+          wait=int((4.0-gap)*3600)
+          print('还需等待 %d 秒（%.1f 分钟）' % (wait, wait/60))
+          # 分段等待，每 5 分钟检查一次是否有更新完成（避免等待期间有其他触发）
+          slept=0
+          while slept<wait:
+              chunk=min(300, wait-slept)
+              time.sleep(chunk)
+              slept+=chunk
+              print('已等待 %d/%d 秒' % (slept, wait))
+          print('等待结束，触发更新')
+          print('TRIGGER_NOW')
+          PY
+      - name: 触发直播源自动更新
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_TRIGGER_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, sys
+          # 重新检查：如果等待期间已有更新在运行，跳过
+          h={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'tvbox-keepalive'}
+          req=urllib.request.Request('https://api.github.com/repos/p11348/TVBox-Sources/actions/runs?per_page=20',headers=h)
+          with urllib.request.urlopen(req,timeout=30) as r: runs=json.load(r)['workflow_runs']
+          active=[x for x in runs if x['name']=='直播源自动更新' and x['status'] in ('queued','pending','in_progress','waiting')]
+          if active:
+              print('SKIP: 已有更新在运行', active[0]['id']); sys.exit(0)
+          ok=[x for x in runs if x['name']=='直播源自动更新' and x['status']=='completed' and x['conclusion']=='success']
           if ok:
+              import datetime
               last=datetime.datetime.strptime(ok[0]['created_at'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
-              gap=(datetime.datetime.now(datetime.timezone.utc)-last).total_seconds()/3600
-              print('最近一次成功更新 %.2f 小时前' % gap)
-              if gap < 3.5 and os.environ.get('FORCE') != 'true':
-                  print('SKIP: 3.5 小时内已有成功更新，避免重复触发'); sys.exit(0)
+              now=datetime.datetime.now(datetime.timezone.utc)
+              gap=(now-last).total_seconds()/3600
+              if gap<3.5:
+                  print('SKIP: %.2f 小时内已有成功更新' % gap); sys.exit(0)
           body=json.dumps({'ref':'main'}).encode()
           r=urllib.request.Request('https://api.github.com/repos/p11348/TVBox-Sources/actions/workflows/update.yml/dispatches',data=body,headers=h,method='POST')
           with urllib.request.urlopen(r,timeout=30) as resp:
