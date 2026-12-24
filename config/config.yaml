@@ -69,6 +69,11 @@ crawl:
       bypass_global_filters: true
       skip_check: true   # 海外节点常连不上国内地方台/IPTV源，以保底分保留
       enabled: true
+    # 历年春晚固定链接：2026-12-24 国内实测 32 条候选，10 条可用、22 条已 404；仅保留可用者
+    - name: "历年春晚(国内实测固定链接)"
+      path: "config/regions/spring_festival.txt"
+      skip_check: true
+      enabled: true
     # IPv6 源当前仅 3 行占位内容（上游已说明大多关闭），默认停用，需要时自行开启
     - name: "[IPv6暂空] IPTV6"
       url: "https://raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv6.m3u"
