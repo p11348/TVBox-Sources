@@ -1,5 +1,5 @@
 # CCTV1-5 核心频道动态候选池：每轮自动剔除明确死链并从上游补位
-# 更新时间：2026-12-24 22:30:04 | 最近校验：gh | 国内实测存活：25 条
+# 更新时间：2026-12-24 22:33:23 | 最近校验：gh | 国内实测存活：25 条
 #genre#央视频道
 CCTV-1,http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-1-HQ/G_CCTV-1-HQ.m3u8
 CCTV-1,http://122.136.195.178:8085/hls/1/index.m3u8
