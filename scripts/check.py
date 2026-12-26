@@ -58,6 +58,17 @@ _HARD_DEAD_HINTS = (
     "certificate has expired", "certificate verify failed",
 )
 
+# 广告/伪装内容检测：响应体中出现这些关键词，说明不是真正的直播流
+_AD_CONTENT_HINTS = (
+    "药品", "广告", "医药", "sell", "buy", "药", "保健品",
+    "404", "403", "forbidden", "not found", "不存在",
+    "<html", "<!doctype", "<head",
+)
+# 广告重定向 URL 特征：最终跳转目标包含这些标记
+_AD_URL_HINTS = (
+    "jsbt=", "jsbk=", "gslb/zbdq", "gslb/dsdq",
+)
+
 
 def soft_probe(url, connect_timeout=6, read_timeout=8, user_agent=None):
     """宽松存活探测：只剔除明确死链，对海外出口连国内源的超时保持宽容。
@@ -85,9 +96,21 @@ def soft_probe(url, connect_timeout=6, read_timeout=8, user_agent=None):
             ct = (r.headers.get("Content-Type") or "").lower().split(";")[0].strip()
             if ct in _NON_STREAM_CT:
                 return "timeout", ms, "Content-Type %s" % ct
-            for _ in r.iter_content(chunk_size=1024):
-                return "alive", ms, "HTTP %d" % code
-            return "timeout", ms, "empty body"
+            # 读首包检测广告/伪装内容
+            chunk = next(r.iter_content(chunk_size=2048), b"")
+            if chunk:
+                try:
+                    text = chunk.decode("utf-8", errors="ignore").lower()
+                except Exception:
+                    text = ""
+                # 检查最终 URL 是否含广告标记
+                final_url = (r.url or "").lower()
+                if any(h in final_url for h in _AD_URL_HINTS):
+                    return "hard_dead", ms, "ad-redirect-url"
+                # 检查响应体是否含广告/HTML 片段
+                if any(h in text for h in _AD_CONTENT_HINTS):
+                    return "hard_dead", ms, "ad-content"
+            return "alive", ms, "HTTP %d" % code
         finally:
             r.close()
     except requests.exceptions.Timeout:
@@ -147,9 +170,20 @@ def http_probe(url, connect_timeout, read_timeout, user_agent):
             if r.ok:
                 ct = (r.headers.get("Content-Type") or "").lower().split(";")[0].strip()
                 if ct not in _NON_STREAM_CT:
-                    for _ in r.iter_content(chunk_size=1024):
+                    chunk = next(r.iter_content(chunk_size=2048), b"")
+                    if chunk:
+                        try:
+                            text = chunk.decode("utf-8", errors="ignore").lower()
+                        except Exception:
+                            text = ""
+                        final_url = (r.url or "").lower()
+                        # 广告重定向检测
+                        if any(h in final_url for h in _AD_URL_HINTS):
+                            return False, int((time.time() - start) * 1000)
+                        # 广告内容检测
+                        if any(h in text for h in _AD_CONTENT_HINTS):
+                            return False, int((time.time() - start) * 1000)
                         ok = True
-                        break
         except Exception:  # noqa: BLE001
             ok = False
         finally:

@@ -1,6 +1,6 @@
 {
- "updated_at": "2026-12-26 23:59:53",
- "updated_by": "gh",
+ "updated_at": "2026-12-27 00:25:00",
+ "updated_by": "cn",
  "channels": {
   "CCTV-1": {
    "urls": {
@@ -31,14 +31,6 @@
     "https://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-1-HQ/G_CCTV-1-HQ.m3u8": {
      "status": "alive",
      "verified_by": "cn",
-     "last_ok": "2026-12-26 23:59:53",
-     "last_ok_ts": 1798300793,
-     "last_check": "2026-12-26 23:59:53",
-     "timeout_streak": 0
-    },
-    "http://74.91.26.218:82/live/cctv1hd.m3u8": {
-     "status": "alive",
-     "verified_by": "gh",
      "last_ok": "2026-12-26 23:59:53",
      "last_ok_ts": 1798300793,
      "last_check": "2026-12-26 23:59:53",
@@ -104,14 +96,6 @@
      "last_check": "2026-12-26 23:59:53",
      "timeout_streak": 0
     },
-    "http://74.91.26.218:82/live/cctv2hd.m3u8": {
-     "status": "alive",
-     "verified_by": "gh",
-     "last_ok": "2026-12-26 23:59:53",
-     "last_ok_ts": 1798300793,
-     "last_check": "2026-12-26 23:59:53",
-     "timeout_streak": 0
-    },
     "http://112.27.235.94:8000/hls/2/index.m3u8": {
      "status": "alive",
      "verified_by": "gh",
@@ -159,14 +143,6 @@
     "http://112.123.243.37:50085/tsfile/live/0003_1.m3u8?key=txiptv&playlive=0&authid=0": {
      "status": "alive",
      "verified_by": "cn",
-     "last_ok": "2026-12-26 23:59:53",
-     "last_ok_ts": 1798300793,
-     "last_check": "2026-12-26 23:59:53",
-     "timeout_streak": 0
-    },
-    "http://74.91.26.218:82/live/cctv3hd.m3u8": {
-     "status": "alive",
-     "verified_by": "gh",
      "last_ok": "2026-12-26 23:59:53",
      "last_ok_ts": 1798300793,
      "last_check": "2026-12-26 23:59:53",
@@ -344,9 +320,9 @@
   }
  },
  "stats": {
-  "hard_dead": 0,
+  "hard_dead": 3,
   "timeout_dropped": 0,
   "added": 0,
-  "kept": 40
+  "kept": 37
  }
 }
