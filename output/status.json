@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-28 00:41:55",
+  "update_time": "2026-12-28 04:41:57",
   "sources": [
     "IPTV4 主源(带台标EPG)",
     "IPTV4 TXT(备份)",
@@ -32,7 +32,7 @@
     "sha": "63f61f3796fb",
     "commit_time": "2026-12-27T16:09:05Z",
     "message": "更新IPTV4/IPTV6最新可用直播源by198(iptvfind) 2026-12-28 00:09:05",
-    "lag_minutes": 32
+    "lag_minutes": 272
   },
   "alias": {
     "enabled": true,
@@ -62,26 +62,26 @@
       "xml": true
     }
   ],
-  "http_ok": 394,
-  "passed": 365,
-  "dead": 465,
+  "http_ok": 288,
+  "passed": 281,
+  "dead": 562,
   "groups": 4,
-  "avg_latency_ms": 746,
+  "avg_latency_ms": 426,
   "soft_check": {
-    "alive": 27,
+    "alive": 18,
     "timeout": 12,
-    "hard_dead": 0
+    "hard_dead": 9
   },
   "keyword_blocked": 0,
   "dup_urls": 0,
-  "channels": 112,
-  "redundant_channels": 253,
+  "channels": 110,
+  "redundant_channels": 171,
   "cross_group_copies": 0,
   "multi_group": false,
   "core_pool": {
-    "hard_dead": 0,
+    "hard_dead": 9,
     "timeout_dropped": 0,
-    "added": 0,
+    "added": 9,
     "kept": 40
   }
 }
